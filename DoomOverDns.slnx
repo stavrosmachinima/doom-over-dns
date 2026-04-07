@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/DoomOverDns.Transport/DoomOverDns.Transport.csproj" />
+  <Project Path="src/DoomOverDns.Cli/DoomOverDns.Cli.csproj" />
+  <Project Path="tests/DoomOverDns.Transport.Tests/DoomOverDns.Transport.Tests.csproj" />
+  <Project Path="managed-doom/ManagedDoom/ManagedDoom.csproj" />
+  <Project Path="managed-doom/ManagedDoomTest/ManagedDoomTest.csproj" />
+</Solution>

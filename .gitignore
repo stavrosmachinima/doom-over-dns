@@ -5,8 +5,16 @@
 # Build artifacts
 *.zip
 managed-doom/publish-out/
+src/**/bin/
+src/**/obj/
+tests/**/bin/
+tests/**/obj/
 
 # General
 *.user
 .DS_Store
 .claude
+.codex
+.codex/
+CLAUDE.md
+wadpack/
