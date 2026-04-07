@@ -10,7 +10,7 @@ namespace ManagedDoom.Silk
 
             if (!config.IsRestoredFromFile)
             {
-                var (screenWidth, screenHeight) = Win32Window.GetScreenResolution();
+                var (screenWidth, screenHeight) = SilkPlatform.GetScreenResolution();
                 var (w, h) = GetDefaultWindowSize(screenWidth, screenHeight);
                 config.video_screenwidth = w;
                 config.video_screenheight = h;

@@ -1,9 +1,10 @@
 using System;
 using System.Runtime.InteropServices;
+using Silk.NET.OpenGL;
 
 namespace ManagedDoom.Silk
 {
-    public sealed class Win32Window : IDisposable
+    public sealed class Win32Window : IDoomWindow
     {
         // ── P/Invoke delegates ──
 
@@ -225,15 +226,21 @@ namespace ManagedDoom.Silk
         private bool _hasFocus;
 
         // Input state
-        private readonly bool[] _keys = new bool[256];
-        private readonly bool[] _mouseButtons = new bool[3];
+        private readonly bool[] _keys = new bool[(int)DoomKey.Count];
+        private readonly bool[] _mouseButtons = new bool[(int)DoomMouseButton.Count];
 
         // Mouse grab state
         private bool _cursorGrabbed;
 
         // Events
-        public event Action<int> KeyDown;
-        public event Action<int> KeyUp;
+        [DllImport("winmm.dll")]
+        private static extern uint timeBeginPeriod(uint uPeriod);
+
+        [DllImport("winmm.dll")]
+        private static extern uint timeEndPeriod(uint uPeriod);
+
+        public event Action<DoomKey> KeyDown;
+        public event Action<DoomKey> KeyUp;
         public event Action<int, int> Resize;
 
         public Win32Window(int width, int height, string title, bool fullscreen)
@@ -411,18 +418,19 @@ namespace ManagedDoom.Silk
                     {
                         ClipCursor(IntPtr.Zero);
                     }
-                    for (int i = 0; i < _keys.Length; i++) _keys[i] = false;
-                    for (int i = 0; i < _mouseButtons.Length; i++) _mouseButtons[i] = false;
+                    Array.Clear(_keys);
+                    Array.Clear(_mouseButtons);
                     return IntPtr.Zero;
 
                 case WM_KEYDOWN:
                 case WM_SYSKEYDOWN:
                 {
                     var vk = ResolveVirtualKey((int)wParam, lParam.ToInt64());
-                    if (vk < 256 && !_keys[vk])
+                    var key = DoomKeyMapper.FromWin32VirtualKey(vk);
+                    if (key != DoomKey.Unknown && !_keys[(int)key])
                     {
-                        _keys[vk] = true;
-                        KeyDown?.Invoke(vk);
+                        _keys[(int)key] = true;
+                        KeyDown?.Invoke(key);
                     }
                     if (msg == WM_SYSKEYDOWN)
                         return IntPtr.Zero;
@@ -433,10 +441,11 @@ namespace ManagedDoom.Silk
                 case WM_SYSKEYUP:
                 {
                     var vk = ResolveVirtualKey((int)wParam, lParam.ToInt64());
-                    if (vk < 256)
+                    var key = DoomKeyMapper.FromWin32VirtualKey(vk);
+                    if (key != DoomKey.Unknown)
                     {
-                        _keys[vk] = false;
-                        KeyUp?.Invoke(vk);
+                        _keys[(int)key] = false;
+                        KeyUp?.Invoke(key);
                     }
                     if (msg == WM_SYSKEYUP)
                         return IntPtr.Zero;
@@ -469,18 +478,44 @@ namespace ManagedDoom.Silk
             return DefWindowProcW(hWnd, msg, wParam, lParam);
         }
 
-        public void DoEvents()
+        public GL CreateGlApi()
         {
-            while (PeekMessageW(out var msg, IntPtr.Zero, 0, 0, PM_REMOVE))
-            {
-                TranslateMessage(ref msg);
-                DispatchMessageW(ref msg);
-            }
+            return GL.GetApi(new Win32GlContext());
         }
 
-        public void SwapBuffers()
+        public void RunLoop(Action onUpdate, Action onRender, Action onClose, int targetFps)
         {
-            GdiSwapBuffers(_hDC);
+            var gameTime = TimeSpan.Zero;
+            var gameTimeStep = TimeSpan.FromSeconds(1.0 / Math.Max(1, targetFps));
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
+            while (!IsClosing)
+            {
+                DoEvents();
+
+                if (!IsClosing)
+                {
+                    onUpdate();
+                    gameTime += gameTimeStep;
+                }
+
+                if (!IsClosing && sw.Elapsed < gameTime)
+                {
+                    onRender();
+                    GdiSwapBuffers(_hDC);
+
+                    var sleepTime = gameTime - sw.Elapsed;
+                    var ms = (int)sleepTime.TotalMilliseconds;
+                    if (ms > 0)
+                    {
+                        HighResolutionSleep(ms);
+                    }
+                }
+            }
+
+            DoEvents();
+            onClose();
         }
 
         public void Close()
@@ -584,8 +619,30 @@ namespace ManagedDoom.Silk
         public int Height => _height;
         public bool HasFocus => _hasFocus;
         public IntPtr HDC => _hDC;
-        public bool IsKeyDown(int vk) => vk >= 0 && vk < 256 && _keys[vk];
-        public bool IsMouseButtonDown(int button) => button >= 0 && button < 3 && _mouseButtons[button];
+        public bool IsKeyDown(DoomKey key) => key != DoomKey.Unknown && _keys[(int)key];
+        public bool IsMouseButtonDown(int button) => button >= 0 && button < _mouseButtons.Length && _mouseButtons[button];
+
+        private void DoEvents()
+        {
+            while (PeekMessageW(out var msg, IntPtr.Zero, 0, 0, PM_REMOVE))
+            {
+                TranslateMessage(ref msg);
+                DispatchMessageW(ref msg);
+            }
+        }
+
+        private static void HighResolutionSleep(int milliseconds)
+        {
+            timeBeginPeriod(1);
+            try
+            {
+                System.Threading.Thread.Sleep(milliseconds);
+            }
+            finally
+            {
+                timeEndPeriod(1);
+            }
+        }
 
         public void Dispose()
         {

@@ -38,7 +38,7 @@ namespace ManagedDoom
 
         public static string GetExeDirectory()
         {
-            return Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName);
+            return AppContext.BaseDirectory;
         }
 
         public static string GetConfigPath()

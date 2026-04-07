@@ -1,20 +1,22 @@
 # Managed Doom (DoomDNS Fork)
 
-This is a modified fork of [managed-doom](https://github.com/sinshu/managed-doom) by sinshu, patched to run entirely from memory with zero native dependencies. These changes were made for the [DoomDNS](<!-- TODO: repo link -->) project, which fetches and launches DOOM from DNS TXT records without writing a single byte to disk.
+This is a modified fork of [managed-doom](https://github.com/sinshu/managed-doom) by sinshu, patched for the [DOOM Over DNS](../README.md) project.
 
 ### What Changed
 
 The core game engine — rendering, physics, AI, collision, maps — is **completely untouched**. The patches only modify the I/O boundaries and build configuration:
 
-- **Build target:** Removed Native AOT compilation so the output is a managed assembly loadable via `Assembly.Load(byte[])`. Changed target framework from `net10.0` to `net8.0`.
-- **WAD loading:** Added a `Stream`-based constructor to `Wad` and `GameContent` so the game can boot from a `MemoryStream` instead of requiring files on disk.
-- **Windowing:** Replaced GLFW (a native C DLL that must exist on disk) with direct Win32 P/Invoke calls to `user32.dll`, `gdi32.dll`, and `opengl32.dll` — system DLLs that are always present on Windows.
-- **Input:** Rewrote `SilkUserInput` to use Win32 virtual key codes instead of Silk.NET.Input (which depended on GLFW).
-- **OpenGL context:** Replaced Silk.NET's GLFW-based context with a custom `Win32GlContext` using `wglGetProcAddress`.
-- **Audio:** Disabled. Removed OpenAL/DrippyAL/MeltySynth dependencies. The engine's existing `NullSound`/`NullMusic` stubs handle this gracefully.
-- **Entry point:** Added `SilkProgram.RunFromStream(Stream, string, string[])` as a reflection-callable entry point for the PowerShell player script.
+- **Build target:** Removed Native AOT so the output stays loadable from another .NET host. The fork now targets `net8.0`.
+- **WAD loading:** Added `Stream`-based loading in `Wad` and `GameContent` so the IWAD can stay in memory.
+- **Runtime backends:** The old Win32/OpenGL path is still present for legacy Windows script compatibility, and a Linux backend now exists for the cross-platform CLI path.
+- **Input abstraction:** `SilkUserInput` now talks to an engine-level window/input abstraction instead of directly assuming Win32 virtual keys.
+- **Audio:** Disabled. The engine still uses `NullSound` and `NullMusic`.
+- **Entry point:** `SilkProgram.RunFromStream(Stream, string, string[])` remains the reflection entry point used by the new CLI and the legacy PowerShell launcher.
 
-The result is a set of pure managed .NET assemblies with no native DLL dependencies, invokable from raw bytes in memory.
+The current repo therefore supports two different launch shapes:
+
+- legacy Windows: PowerShell loads the managed engine assemblies directly from DNS
+- cross-platform CLI: the WAD stays in memory, while the platform-specific runtime bundle is extracted to a temp directory so native assets can resolve correctly on Linux
 
 All credit for the engine itself goes to sinshu — it's an impressive piece of work.
 

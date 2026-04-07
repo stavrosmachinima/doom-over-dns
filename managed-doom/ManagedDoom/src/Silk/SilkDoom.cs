@@ -12,7 +12,7 @@ namespace ManagedDoom.Silk
         private Config config;
         private GameContent content;
 
-        private Win32Window window;
+        private IDoomWindow window;
 
         private GL gl;
         private SilkVideo video;
@@ -43,7 +43,7 @@ namespace ManagedDoom.Silk
                 config.video_screenwidth = Math.Clamp(config.video_screenwidth, 320, 3200);
                 config.video_screenheight = Math.Clamp(config.video_screenheight, 200, 2000);
 
-                window = new Win32Window(
+                window = SilkPlatform.CreateWindow(
                     config.video_screenwidth,
                     config.video_screenheight,
                     ApplicationInfo.Title,
@@ -70,7 +70,7 @@ namespace ManagedDoom.Silk
                 config.video_screenwidth = Math.Clamp(config.video_screenwidth, 320, 3200);
                 config.video_screenheight = Math.Clamp(config.video_screenheight, 200, 2000);
 
-                window = new Win32Window(
+                window = SilkPlatform.CreateWindow(
                     config.video_screenwidth,
                     config.video_screenheight,
                     ApplicationInfo.Title,
@@ -87,10 +87,9 @@ namespace ManagedDoom.Silk
 
         private void Initialize()
         {
-            gl = GL.GetApi(new Win32GlContext());
+            gl = window.CreateGlApi();
             gl.ClearColor(0.15F, 0.15F, 0.15F, 1F);
             gl.Clear(ClearBufferMask.ColorBufferBit);
-            window.SwapBuffers();
 
             video = new SilkVideo(config, content, window.Width, window.Height, gl);
 
@@ -143,7 +142,6 @@ namespace ManagedDoom.Silk
             {
                 var frameFrac = Fixed.FromInt(frameCount % fpsScale + 1) / fpsScale;
                 video.Render(doom, frameFrac);
-                window.SwapBuffers();
             }
             catch (Exception e)
             {
@@ -174,14 +172,14 @@ namespace ManagedDoom.Silk
             config.Save(ConfigUtilities.GetConfigPath());
         }
 
-        public void KeyDown(int vk)
+        public void KeyDown(DoomKey key)
         {
-            doom.PostEvent(new DoomEvent(EventType.KeyDown, SilkUserInput.VkToDoom(vk)));
+            doom.PostEvent(new DoomEvent(EventType.KeyDown, key));
         }
 
-        public void KeyUp(int vk)
+        public void KeyUp(DoomKey key)
         {
-            doom.PostEvent(new DoomEvent(EventType.KeyUp, SilkUserInput.VkToDoom(vk)));
+            doom.PostEvent(new DoomEvent(EventType.KeyUp, key));
         }
 
         public void Dispose()
